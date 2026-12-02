@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sports Analytics Studio - Tactical & Physical Intelligence</title>
+  <!-- External CSS Design -->
+  <link rel="stylesheet" href="styles.css?v=3.5" />
+</head>
+
+<body>
+
+  <!-- Top Header Navigation -->
+  <header>
+    <div class="logo-group">
+      <div class="logo-badge">⚽ TRACKERS</div>
+      <div>
+        <div class="title">Sports Analytics Studio</div>
+        <div class="subtitle">Hudl-Grade Physical & Tactical Match Intelligence</div>
+      </div>
+    </div>
+
+    <!-- Professional View Mode Switcher -->
+    <div class="view-mode-switcher">
+      <button type="button" class="view-mode-btn active" id="btnViewFull">
+        <span>🏟️</span> Full Tactical Pitch
+      </button>
+      <button type="button" class="view-mode-btn" id="btnViewSplit">
+        <span>📺</span> Video + Radar
+      </button>
+    </div>
+
+    <div class="header-status">
+      <button type="button" class="btn-setup-toggle" id="btnToggleSetup" title="Collapse or show Match Setup sidebar">◀ Hide Setup</button>
+      <span class="status-dot"></span>
+      <span>System Ready</span>
+    </div>
+  </header>
+
+  <!-- Main Grid Layout -->
+  <main id="mainLayout">
+    <!-- LEFT PANEL: COACH MATCH SETUP -->
+    <div class="card setup-card" id="setupCard">
+      <div class="card-title">
+        <span>📤 Match Setup</span>
+        <span style="font-size: 0.72rem; color: var(--text-muted); font-weight: 500;">Coach Mode</span>
+      </div>
+
+      <!-- Drag & Drop Upload Zone -->
+      <div class="drop-zone" id="dropZone">
+        <svg viewBox="0 0 24 24">
+          <path
+            d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z" />
+        </svg>
+        <p style="font-weight: 500;">Drop match video here</p>
+        <p style="font-size: 0.75rem; color: var(--text-muted);">or click to browse (.mp4, .mkv)</p>
+        <div class="file-name" id="selectedFileName"></div>
+        <input type="file" id="fileInput" accept="video/*" style="display: none;" />
+      </div>
+
+      <!-- Quick 1-Click Test Button -->
+      <button class="btn btn-secondary" id="btnUseSample" style="font-size: 0.85rem;">
+        ⚡ Use Sample Match Clip (1 Click)
+      </button>
+
+      <!-- Kickoff / Start Time Selector -->
+      <div class="form-group" id="refFrameGroup" style="display: none;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <label for="refFrameSlider">Kickoff / Start Time:</label>
+          <span id="lblRefFrame" style="font-size: 0.78rem; color: var(--accent); font-weight: 600;">00:00.0</span>
+        </div>
+        <input type="range" id="refFrameSlider" min="0" max="0" step="1" value="0" />
+        <div class="ref-preview-wrap">
+          <img id="refPreviewImg" alt="Kickoff preview" style="display: none;" />
+          <div id="refPreviewHint" class="ref-preview-hint">Drag to kickoff or clear wide-angle pitch view</div>
+        </div>
+      </div>
+
+      <!-- Clip Duration Selector (Time-based for Coaches) -->
+      <div class="form-group">
+        <div style="display: flex; justify-content: space-between;">
+          <label>Analysis Duration:</label>
+          <span id="lblFrameCount" style="font-size: 0.85rem; color: var(--accent); font-weight: bold;">24s Clip</span>
+        </div>
+        <input type="range" id="frameSlider" min="30" max="3000" step="30" value="600" />
+        <div style="display: flex; gap: 0.35rem; margin-top: 0.45rem; flex-wrap: wrap;">
+          <button type="button" class="btn btn-secondary preset-btn" data-seconds="10"
+            style="padding: 0.25rem 0.55rem; font-size: 0.72rem;">10s</button>
+          <button type="button" class="btn btn-secondary preset-btn" data-seconds="30"
+            style="padding: 0.25rem 0.55rem; font-size: 0.72rem;">30s</button>
+          <button type="button" class="btn btn-secondary preset-btn" data-seconds="60"
+            style="padding: 0.25rem 0.55rem; font-size: 0.72rem;">1 Min</button>
+          <button type="button" class="btn btn-secondary preset-btn" data-seconds="120"
+            style="padding: 0.25rem 0.55rem; font-size: 0.72rem;">2 Min</button>
+          <button type="button" class="btn btn-secondary preset-btn" data-seconds="0"
+            style="padding: 0.25rem 0.55rem; font-size: 0.72rem; color: #38bdf8; font-weight: bold; border-color: rgba(56, 189, 248, 0.4);">⚡
+            Full Match</button>
+        </div>
+        <p id="wholeVideoNotice" style="font-size: 0.72rem; color: #f59e0b; margin-top: 0.4rem; display: none;">
+          ⚡ <strong>Full Match Mode:</strong> Results stream live as the match runs, with automatic checkpoints saved so you can Pause &amp; Resume anytime.
+        </p>
+      </div>
+
+      <!-- Coach-Friendly Analysis Quality Presets -->
+      <div class="form-group">
+        <label>Analysis Quality:</label>
+        <div class="quality-presets-grid" id="qualityPresets">
+          <button type="button" class="quality-pill-btn active" data-quality="fast" title="Recommended for laptops — fastest live feedback with automatic precision boost in crowded action">
+            <span class="qp-title">⚡ Fast Review</span>
+            <span class="qp-sub">Laptop Friendly</span>
+          </button>
+          <button type="button" class="quality-pill-btn" data-quality="balanced" title="Balanced speed & tracking smoothness">
+            <span class="qp-title">⚖️ Balanced</span>
+            <span class="qp-sub">Match Standard</span>
+          </button>
+          <button type="button" class="quality-pill-btn" data-quality="pro" title="Every-frame AI scan (recommended on NVIDIA GPU)">
+            <span class="qp-title">🎯 Pro Precision</span>
+            <span class="qp-sub">GPU / Full Detail</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Main Run Button -->
+      <button class="btn" id="btnAnalyze">
+        ⚽ Analyze Match
+      </button>
+
+      <!-- Collapsed Advanced AI Settings Drawer (For Engineers / Analysts) -->
+      <details class="advanced-settings-drawer" id="advancedSettingsDrawer">
+        <summary>⚙ Advanced AI Settings</summary>
+        <div class="advanced-drawer-body">
+          <div class="form-group">
+            <label for="trackerSelect">Tracking Algorithm:</label>
+            <select id="trackerSelect">
+              <option value="botsort" selected>BoT-SORT (Camera Motion Compensation + ReID)</option>
+              <option value="bytetrack">ByteTrack (Ultra-Fast 800+ FPS)</option>
+            </select>
+          </div>
+
+          <div class="chunk-controls-grid">
+            <div class="form-group">
+              <label for="chunkSecondsSelect">Checkpoint Save:</label>
+              <select id="chunkSecondsSelect">
+                <option value="2">2s Chunks</option>
+                <option value="5" selected>5s Chunks (Default)</option>
+                <option value="10">10s Chunks</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="samplingSelect">Frame Sampling:</label>
+              <select id="samplingSelect">
+                <option value="1">1× Precision (Every Frame)</option>
+                <option value="2">2× Balanced (~2× Faster)</option>
+                <option value="3" selected>3× Fast (~3× Faster)</option>
+              </select>
+            </div>
+          </div>
+
+          <label class="adaptive-toggle-row" for="chkAdaptiveDet">
+            <input type="checkbox" id="chkAdaptiveDet" checked />
+            <span>🧠 Smart Adaptive Triggers (Auto extra-frame RF-DETR on occlusion, overlap &amp; camera cuts)</span>
+          </label>
+
+          <div class="form-group">
+            <label for="txtTargetId">Target Player ID (Optional Lock-On):</label>
+            <input type="number" id="txtTargetId" placeholder="Leave empty for all players, or enter e.g. 1" />
+          </div>
+
+          <div id="hardwareHint" style="font-size: 0.7rem; color: var(--text-muted);">
+            Detecting compute hardware...
+          </div>
+
+          <div class="storage-row">
+            <span id="storageHint" style="font-size: 0.7rem; color: var(--text-muted);">Storage: checking...</span>
+            <button type="button" class="btn-job-ctrl" id="btnCleanStorage" title="Delete finished jobs, temp uploads & exported MP4s (keeps paused/active)">🧹 Clean Finished</button>
+          </div>
+        </div>
+      </details>
+
+      <!-- Resumable Checkpoints Banner -->
+      <div id="resumableJobsBox" class="resumable-jobs-box" style="display: none;">
+        <div class="resumable-header-row">
+          <span style="font-size: 0.76rem; font-weight: 600; color: #facc15;">💾 Saved Match Checkpoints</span>
+        </div>
+        <div id="resumableJobsList"></div>
+      </div>
+
+      <!-- Processing Progress Box -->
+      <div class="progress-box" id="progressBox">
+        <div class="progress-text">
+          <span id="statusMessage">Preparing match analysis...</span>
+          <span id="statusTimer">0s</span>
+        </div>
+        <div class="progress-bar-container">
+          <div class="progress-bar" id="progressBarFill"></div>
+        </div>
+        <div class="progress-meta-row">
+          <span id="chunkProgressText">Starting...</span>
+          <div class="job-control-btns">
+            <button type="button" class="btn-job-ctrl" id="btnPauseJob" title="Pause safely and save progress">⏸ Pause</button>
+            <button type="button" class="btn-job-ctrl" id="btnResumeJob" style="display: none;" title="Resume from saved progress">▶ Resume</button>
+            <button type="button" class="btn-job-ctrl danger" id="btnCancelJob" title="Stop analysis">✕ Stop</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT PANEL: DUAL VIEW (VIDEO + 2D TACTICAL RADAR) & LEADERBOARD -->
+    <div id="workspaceContainer" class="workspace-mode-full" style="display: flex; flex-direction: column; gap: 1.25rem;">
+
+      <!-- Top Visual Row: Supports Full Mode (with PIP) and Split Mode -->
+      <div class="visual-workspace" id="visualWorkspace">
+
+        <!-- Video Player Card (In Full mode it floats as PIP in the bottom-right; in Split mode it sits on the left) -->
+        <div class="card video-card" id="videoCard" style="padding: 0.75rem;">
+          <div class="card-title video-card-title" style="font-size: 0.9rem;">
+            <div style="display: flex; align-items: center; gap: 0.4rem;">
+              <span class="pip-indicator-dot"></span>
+              <span>📹 Match Broadcast</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 0.35rem;">
+              <button type="button" class="btn btn-secondary radar-toggle-btn active" id="btnToggleVideoBoxes" title="Toggle Live AI Bounding Boxes Overlay" style="padding: 0.15rem 0.45rem; font-size: 0.68rem;">🏷️ AI Boxes</button>
+              <button type="button" class="btn btn-secondary" id="btnExportMp4" title="Export annotated H.264 MP4" style="display: none; padding: 0.15rem 0.45rem; font-size: 0.68rem;">⬇ MP4</button>
+              <span id="videoCurrentTime" style="font-size: 0.75rem; color: var(--accent);">00:00.0</span>
+              <button type="button" class="btn-pip-minimize" id="btnPipToggle" title="Minimize / Expand Video">─</button>
+            </div>
+          </div>
+          <div class="player-container" id="playerContainer">
+            <div class="empty-state" id="playerEmptyState">
+              <svg style="width: 44px; height: 44px; fill: var(--text-muted); margin-bottom: 0.4rem;" viewBox="0 0 24 24">
+                <path d="M8 5v14l11-7z" />
+              </svg>
+              <p>Upload a video on the left and click "Analyze" to stream players &amp; metrics!</p>
+            </div>
+            <video id="videoPlayer" controls loop playsinline style="display: none;"></video>
+            <canvas id="videoOverlayCanvas" class="video-overlay-canvas" style="display: none;"></canvas>
+          </div>
+        </div>
+
+        <!-- 2D Tactical Pitch Radar Card -->
+        <div class="card pitch-card" id="pitchCard" style="padding: 0.75rem;">
+          <div class="card-title" style="font-size: 0.9rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.4rem;">
+            <div style="display: flex; align-items: center; gap: 0.5rem;">
+              <span id="pitchCardTitle" style="font-weight: 700; letter-spacing: 0.4px;">⚽ FULL TACTICAL PITCH RADAR (105m × 68m)</span>
+              <span class="badge-fifa" style="background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.3); font-size: 0.65rem; padding: 1px 6px; border-radius: 4px; font-weight: 600;">FIFA Scale</span>
+            </div>
+            <div style="display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap;">
+              <button type="button" class="btn btn-secondary radar-toggle-btn active" id="btnToggleTails" title="Toggle 1.5s Fading Momentum Tails" style="padding: 0.2rem 0.5rem; font-size: 0.7rem;">⚡ 1.5s Tails</button>
+              <button type="button" class="btn btn-secondary radar-toggle-btn active" id="btnToggleHull" title="Toggle Team Shape Convex Hull" style="padding: 0.2rem 0.5rem; font-size: 0.7rem;">⬡ Team Shape</button>
+              <button type="button" class="btn btn-secondary radar-toggle-btn active" id="btnToggleOffside" title="Toggle Defensive Offside Line" style="padding: 0.2rem 0.5rem; font-size: 0.7rem;">📏 Offside Line</button>
+              <button type="button" class="btn btn-secondary radar-toggle-btn" id="btnToggleChannels" title="Toggle Tactical Half-Spaces & Channels" style="padding: 0.2rem 0.5rem; font-size: 0.7rem;">📐 Zones</button>
+              <button type="button" class="btn btn-secondary radar-toggle-btn active" id="btnToggleBall" title="Toggle Yellow Ball Marker" style="padding: 0.2rem 0.5rem; font-size: 0.7rem;">🟡 Ball</button>
+              <span id="radarSelectedLabel" style="font-size: 0.75rem; color: #facc15; font-weight: bold; margin-left: 0.25rem;"></span>
+            </div>
+          </div>
+
+          <!-- Top Legend Bar matching Reference -->
+          <div style="display: flex; gap: 1.25rem; align-items: center; font-size: 0.74rem; font-weight: 600; padding: 0.35rem 0.65rem; margin-bottom: 0.45rem; background: rgba(15, 23, 42, 0.6); border-radius: 6px; border: 1px solid rgba(255,255,255,0.08);">
+            <div style="display: flex; align-items: center; gap: 0.4rem;">
+              <span style="display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: #ffffff; border: 2px solid #0f172a;"></span>
+              <span style="color: #f8fafc;">Team White</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 0.4rem;">
+              <span style="display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: #00d2ff; border: 2px solid #ffffff; box-shadow: 0 0 6px rgba(0,210,255,0.5);"></span>
+              <span style="color: #38bdf8;">Electric Blue</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 0.4rem;">
+              <span style="display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #facc15; border: 1.5px solid #ffffff; box-shadow: 0 0 5px #facc15;"></span>
+              <span style="color: #facc15;">Ball</span>
+            </div>
+            <div style="margin-left: auto; font-size: 0.7rem; color: var(--text-muted); font-weight: normal;">
+              <span title="Solid ring = RF-DETR confirmed · Dashed ring = BoT-SORT predicted">Solid = Det · Dashed = Pred</span> &nbsp;|&nbsp; 💡 <em>Click puck to lock</em>
+            </div>
+          </div>
+
+          <!-- Canvas & Tooltip Container -->
+          <div class="radar-container" id="radarContainer" style="position: relative; border-radius: 8px; overflow: hidden; border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 8px 24px rgba(0,0,0,0.4);">
+            <canvas id="pitchCanvas" width="1050" height="680" style="display: block; width: 100%; height: auto; cursor: pointer;"></canvas>
+
+            <!-- Floating Player Tooltip -->
+            <div class="tactical-tooltip" id="tacticalTooltip" style="display: none;"></div>
+
+            <!-- Notice shown when video scrubs/plays ahead of analyzed AI horizon -->
+            <div class="radar-ahead-notice" id="radarAheadNotice" style="display: none;"></div>
+          </div>
+
+          <!-- Full Mode Transport Scrubber Bar -->
+          <div class="pitch-transport-bar" id="pitchTransportBar">
+            <button type="button" class="btn-transport-play" id="btnTransportPlay" title="Play / Pause">▶</button>
+            <span class="transport-time" id="transportTimecode">00:00.0</span>
+            <div class="transport-slider-wrap">
+              <div class="transport-horizon-fill" id="transportHorizonFill"></div>
+              <input type="range" class="transport-slider" id="transportSlider" min="0" max="100" value="0" step="0.1" />
+            </div>
+            <span class="transport-time" id="transportDuration">00:00.0</span>
+            <span class="horizon-badge" id="lblHorizonBadge" style="display: none;" title="AI-analyzed frontier timestamp">AI: 0.0s</span>
+            <button type="button" class="transport-speed-btn active-sync" id="btnAiLiveSync" title="Automatically pause video when playback catches up to AI analysis">⏸ Auto-Wait for AI</button>
+            <button type="button" class="transport-speed-btn" id="btnTransportSpeed" title="Playback Speed">1.0x</button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Athletic KPIs Card -->
+      <div class="card" id="metricsCard" style="display: none;">
+        <div class="card-title">
+          <span>📊 Physical & Tactical Match Intelligence</span>
+          <span style="font-size: 0.75rem; color: var(--text-muted);">FIFA Calibrated (Meters & km/h)</span>
+        </div>
+
+        <!-- Player Spotlight Card (Instantly shows when a player is locked) -->
+        <div class="player-spotlight-card" id="playerSpotlightCard" style="display: none;">
+          <div class="spotlight-top">
+            <div class="spotlight-badge-group">
+              <span class="spotlight-icon">🎯</span>
+              <span class="spotlight-id" id="spotlightId">#--</span>
+              <span class="spotlight-team" id="spotlightTeam">Team</span>
+              <span class="spotlight-status">LOCKED ON PITCH RADAR</span>
+            </div>
+            <button type="button" class="btn-clear-lock" onclick="clearLock()" title="Return to Full Match View">✕ Clear Lock</button>
+          </div>
+          <div class="spotlight-stats-grid">
+            <div class="spotlight-stat">
+              <div class="spotlight-val" id="spotlightDistance">0 m</div>
+              <div class="spotlight-lbl">Distance Covered</div>
+            </div>
+            <div class="spotlight-stat">
+              <div class="spotlight-val highlight-sprint" id="spotlightTopSpeed">0 km/h</div>
+              <div class="spotlight-lbl">Top Sprint Speed</div>
+            </div>
+            <div class="spotlight-stat">
+              <div class="spotlight-val" id="spotlightAvgSpeed">0 km/h</div>
+              <div class="spotlight-lbl">Avg Match Speed</div>
+            </div>
+            <div class="spotlight-stat">
+              <div class="spotlight-val" id="spotlightSprintsCount">0</div>
+              <div class="spotlight-lbl">Sprint Bursts</div>
+            </div>
+          </div>
+          <div class="spotlight-detail-row">
+            <div class="spotlight-speed-zones" id="spotlightZonesContainer"></div>
+            <div class="spotlight-sprints-list" id="spotlightSprintsList"></div>
+          </div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-val" id="statPlayers">0</div>
+            <div class="stat-lbl">Active Players</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val" id="statTopSprint">0 km/h</div>
+            <div class="stat-lbl">Top Match Sprint</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val" id="statTotalDist">0 m</div>
+            <div class="stat-lbl">Total Team Distance</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val" id="statSprintCount">0</div>
+            <div class="stat-lbl">High-Intensity Sprints</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val" id="statFps">0</div>
+            <div class="stat-lbl">Processing FPS</div>
+          </div>
+        </div>
+
+        <!-- Individual Player Leaderboard -->
+        <div style="margin-top: 0.4rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
+            <div style="font-size: 0.85rem; font-weight: 600;">Individual Player Performance (Click to Highlight on
+              Pitch Radar)</div>
+            <div style="display: flex; gap: 0.6rem; font-size: 0.72rem; color: var(--text-muted);">
+              <span><b style="color:var(--walk);">■</b> Walk (&lt;7.2)</span>
+              <span><b style="color:var(--jog);">■</b> Jog (7.2-14.4)</span>
+              <span><b style="color:var(--run);">■</b> Run (14.4-21)</span>
+              <span><b style="color:var(--sprint);">■</b> Sprint (&gt;21)</span>
+            </div>
+          </div>
+
+          <div class="table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th>Player</th>
+                  <th>Team</th>
+                  <th>Distance</th>
+                  <th>Top Speed</th>
+                  <th>Avg Speed</th>
+                  <th>Speed Zones</th>
+                  <th>Sprints (Click to Jump Video)</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="playerTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+  </main>
+
+  <!-- External JavaScript Logic -->
+  <script src="app.js?v=3.7"></script>
+</body>
+
+</html>

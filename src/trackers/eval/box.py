@@ -1,0 +1,215 @@
+# ------------------------------------------------------------------------
+# Trackers
+# Copyright (c) 2026 Roboflow. All Rights Reserved.
+# Licensed under the Apache License, Version 2.0 [see LICENSE for details]
+# ------------------------------------------------------------------------
+# Adapted from TrackEval (https://github.com/JonathonLuiten/TrackEval)
+# Copyright (c) Jonathon Luiten. All Rights Reserved.
+# Licensed under the MIT License [see LICENSE for details]
+# ------------------------------------------------------------------------
+
+from __future__ import annotations
+
+from typing import Literal
+
+import numpy as np
+
+from trackers.eval.constants import EPS
+
+BoxFormat = Literal["xyxy", "xywh"]
+
+
+def _xywh_to_xyxy(boxes: np.ndarray) -> np.ndarray:
+    """Convert boxes from xywh format to xyxy format.
+
+    Args:
+        boxes: Array of shape `(N, 4)` in xywh format `(x, y, width, height)`.
+
+    Returns:
+        Array of shape `(N, 4)` in xyxy format `(x0, y0, x1, y1)`.
+    """
+    boxes = boxes.copy()
+    boxes[:, 2] = boxes[:, 0] + boxes[:, 2]
+    boxes[:, 3] = boxes[:, 1] + boxes[:, 3]
+    return boxes
+
+
+def box_iou(
+    boxes1: np.ndarray,
+    boxes2: np.ndarray,
+    box_format: BoxFormat = "xyxy",
+) -> np.ndarray:
+    """Calculate the IoU (Intersection over Union) between two sets of boxes.
+    Compute pairwise IoU between all boxes in boxes1 and boxes2, returning a
+    matrix of shape `(N, M)` where N is the number of boxes in boxes1 and M is
+    the number of boxes in boxes2.
+
+    Args:
+        boxes1: First set of boxes with shape `(N, 4)`.
+        boxes2: Second set of boxes with shape `(M, 4)`.
+        box_format: Format of the input boxes. Either `"xyxy"` for
+            `(x0, y0, x1, y1)` or `"xywh"` for `(x, y, width, height)`.
+            Defaults to `"xyxy"`.
+
+    Returns:
+        IoU matrix of shape `(N, M)` where element `[i, j]` is the IoU between
+        `boxes1[i]` and `boxes2[j]`. Values are in range `[0, 1]`.
+
+    Raises:
+        ValueError: If box_format is not `"xyxy"` or `"xywh"`, or if the two box
+            arrays disagree on column count or have fewer than 4 columns.
+
+    Examples:
+        >>> import numpy as np
+        >>> from trackers.eval import box_iou
+        >>>
+        >>> boxes1 = np.array([
+        ...     [0,   0, 10, 10],
+        ...     [20, 20, 30, 30],
+        ...     [5,   5, 15, 15],
+        ... ])
+        >>> boxes2 = np.array([
+        ...     [5,   5, 15, 15],
+        ...     [0,   0, 10, 10],
+        ... ])
+        >>>
+        >>> box_iou(boxes1, boxes2, box_format="xyxy")
+        array([[0.14285714, 1.        ],
+               [0.        , 0.        ],
+               [1.        , 0.14285714]])
+    """
+    return _calculate_box_ious(boxes1, boxes2, box_format=box_format, do_ioa=False)
+
+
+def box_ioa(
+    boxes1: np.ndarray,
+    boxes2: np.ndarray,
+    box_format: BoxFormat = "xyxy",
+) -> np.ndarray:
+    """Calculate the IoA (Intersection over Area) between two sets of boxes.
+    IoA is calculated as intersection divided by the area of boxes1. This is
+    commonly used to determine if detections fall within crowd ignore regions.
+
+    Args:
+        boxes1: First set of boxes with shape `(N, 4)`. The area of these boxes
+            is used as the denominator.
+        boxes2: Second set of boxes with shape `(M, 4)`.
+        box_format: Format of the input boxes. Either `"xyxy"` for
+            `(x0, y0, x1, y1)` or `"xywh"` for `(x, y, width, height)`.
+            Defaults to `"xyxy"`.
+
+    Returns:
+        IoA matrix of shape `(N, M)` where element `[i, j]` is the IoA between
+        `boxes1[i]` and `boxes2[j]`. Values are in range `[0, 1]`.
+
+    Raises:
+        ValueError: If box_format is not `"xyxy"` or `"xywh"`, or if the two box
+            arrays disagree on column count or have fewer than 4 columns.
+
+    Examples:
+        >>> import numpy as np
+        >>> from trackers.eval import box_ioa
+        >>>
+        >>> boxes1 = np.array([
+        ...     [5,  5, 15, 15],
+        ...     [0,  0, 10, 10],
+        ... ])
+        >>> boxes2 = np.array([
+        ...     [0,  0, 20, 20],
+        ...     [5,  0, 15, 10],
+        ... ])
+        >>>
+        >>> box_ioa(boxes1, boxes2, box_format="xyxy")
+        array([[1. , 0.5],
+               [1. , 0.5]])
+    """
+    return _calculate_box_ious(boxes1, boxes2, box_format=box_format, do_ioa=True)
+
+
+def _calculate_box_ious(
+    boxes1: np.ndarray,
+    boxes2: np.ndarray,
+    box_format: BoxFormat = "xyxy",
+    do_ioa: bool = False,
+) -> np.ndarray:
+    """Calculate IoU or IoA between two sets of boxes.
+
+    Args:
+        boxes1: First set of boxes with shape `(N, 4)`.
+        boxes2: Second set of boxes with shape `(M, 4)`.
+        box_format: Format of the input boxes. Either `"xyxy"` or `"xywh"`.
+        do_ioa: If `True`, calculate IoA (intersection over area of boxes1).
+            If `False`, calculate IoU (intersection over union).
+
+    Returns:
+        IoU/IoA matrix of shape `(N, M)`.
+
+    Raises:
+        ValueError: If box_format is not `"xyxy"` or `"xywh"`, or if the two box
+            arrays disagree on column count or have fewer than 4 columns.
+    """
+    # Handle empty input arrays
+    if len(boxes1) == 0 or len(boxes2) == 0:
+        return np.zeros((len(boxes1), len(boxes2)), dtype=np.float64)
+
+    # Column counts must agree and cover at least xyxy: broadcasting all four
+    # coordinate planes enforced this implicitly, but indexing only columns 0-3
+    # would silently accept ragged input. Extra columns (e.g. a trailing score
+    # kept alongside the box) stay allowed, as they were before.
+    columns1, columns2 = boxes1.shape[-1], boxes2.shape[-1]
+    if columns1 != columns2 or columns1 < 4:
+        raise ValueError(
+            f"boxes1 and boxes2 must have matching trailing dimensions of at least 4, got {columns1} and {columns2}"
+        )
+
+    # Convert xywh to xyxy if needed
+    if box_format == "xywh":
+        boxes1 = _xywh_to_xyxy(boxes1)
+        boxes2 = _xywh_to_xyxy(boxes2)
+    elif box_format != "xyxy":
+        raise ValueError(f"box_format must be 'xyxy' or 'xywh', got '{box_format}'")
+
+    # Ensure float64 for numerical precision
+    boxes1 = np.asarray(boxes1, dtype=np.float64)
+    boxes2 = np.asarray(boxes2, dtype=np.float64)
+
+    # xyxy layout: columns 0, 1, 2, 3 = x0, y0, x1, y1
+    # Calculate intersection dimensions by broadcasting each coordinate plane
+    # directly, without full (N, M, 4) arrays
+    intersection_width = np.maximum(
+        np.minimum(boxes1[:, np.newaxis, 2], boxes2[np.newaxis, :, 2])
+        - np.maximum(boxes1[:, np.newaxis, 0], boxes2[np.newaxis, :, 0]),
+        0,
+    )
+    intersection_height = np.maximum(
+        np.minimum(boxes1[:, np.newaxis, 3], boxes2[np.newaxis, :, 3])
+        - np.maximum(boxes1[:, np.newaxis, 1], boxes2[np.newaxis, :, 1]),
+        0,
+    )
+    intersection = intersection_width * intersection_height
+    # Not dead code: frees 2x (N, M) float64 before the union/IoU tail (-40% peak mem).
+    del intersection_width, intersection_height
+
+    # Area of boxes1
+    area1 = (boxes1[..., 2] - boxes1[..., 0]) * (boxes1[..., 3] - boxes1[..., 1])
+
+    if do_ioa:
+        # IoA: Intersection over Area of boxes1
+        ioas = np.zeros_like(intersection)
+        valid_mask = area1 > 0 + EPS
+        ioas[valid_mask, :] = intersection[valid_mask, :] / area1[valid_mask][:, np.newaxis]
+        return ioas
+    else:
+        # IoU: Intersection over Union
+        area2 = (boxes2[..., 2] - boxes2[..., 0]) * (boxes2[..., 3] - boxes2[..., 1])
+        union = area1[:, np.newaxis] + area2[np.newaxis, :] - intersection
+
+        # Handle edge cases to avoid division issues
+        intersection[area1 <= 0 + EPS, :] = 0
+        intersection[:, area2 <= 0 + EPS] = 0
+        degenerate = union <= EPS
+        intersection[degenerate] = 0
+        union[degenerate] = 1
+
+        ious = intersection / union
+        return ious
